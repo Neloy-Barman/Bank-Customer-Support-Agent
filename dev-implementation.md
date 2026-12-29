@@ -21,7 +21,7 @@
 - Updated `USER_GUIDE.md` with FAQ retrieval check and current `.env` keys.
 - Added `verify_customer` with mock OTP `482916` at the top of `custom_tools/account_relatables.py`.
 - Updated `USER_GUIDE.md` with the `verify_customer` check.
-- Added `schemas/handoff_response.py` with the `HandoffResponse` schema.
+- Added `schemas/conversation_state.py` with base `ConversationState` model (`user_input: str | None = None`).
 - Updated `USER_GUIDE.md` with the handoff schema check.
 - Added `get_llm(temperature=None)` factory in `llm/llm.py` using `LLM_TEMPERATURE` from config when omitted.
 - Updated `USER_GUIDE.md` with the LLM factory check.
@@ -29,8 +29,7 @@
 - Added `custom_tools/handoff_tool.py` with dummy `human_handoff(reason)`.
 - Updated `USER_GUIDE.md` with the human handoff tool check.
 - Added `banking_crew.py` with CrewAI agent, task, and crew using config LLM.
-- Refactored to class-based `BankSupportAgentCrew` following `BrowserAutomationCrew` pattern:
-  - All settings loaded from `config/support_agent_conf.py`.
-  - Sequential process for agent-task execution.
-  - Singleton instance (`crew_instance`) for convenient import.
-  - Tools will be attached via CrewAI's tool registration when run (not during init).
+- Refactored to class-based `BankSupportAgentCrew` following `BrowserAutomationCrew` pattern.
+- Added `ConversationState` model with `user_input: str | None = None`, `verified: bool = False`, `verification_retry_count: int = 0`, `prompt_injection: bool = False`.
+- Created `customer_support_flow.py` with `CustomerSupportFlow` class inheriting from `Flow[ConversationState]` and `@start()` decorated `user_input()` method fetching input via CLI.
+- Created `main.py` to run the customer support flow.

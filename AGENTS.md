@@ -20,6 +20,7 @@
 - If a feature is too large to deliver as one demonstrable outcome, suggest smaller demoable phases. Discuss them with the developer and get approval before changing the feature map.
 - Create and maintain a root-level `USER_INSTRUCTIONS.md`. After implementing a feature, add concise, practical steps for the user to test the new or changed functionality, including expected results.
 - Always create and maintain a root-level `USER_GUIDE.md`. Keep it short and concise with start-to-finish run commands and checks so the user can test each implementation, including expected results.
+- Do not add docstrings (`""" """`) until explicitly asked for. Keep code minimal and focused on functionality.
 - Create and maintain a root-level `CHANGELOG.md` with short, non-technical descriptions of completed changes.
 - Create and maintain a root-level `dev-implementation.md` for concise records of work performed directly without an OpenSpec change.
 - Do not duplicate the PRD or OpenSpec specifications in other documents.
