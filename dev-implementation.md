@@ -1,0 +1,36 @@
+- Created an empty `requirements.txt` placeholder.
+- Created the `venv` Python environment with `pip`.
+- Added and installed `pandas` and `crewai` in `venv`.
+- Created `raw_data/bank_faqs.csv` with 15 bank FAQs.
+- Created `raw_data/customer_data.csv` with 3 customer records.
+- Created `raw_data/test_cases.csv` with 10 test cases.
+- Created `docker-compose.yml` for PostgreSQL, Adminer, and Qdrant using `.env` values.
+- Created `.env.example` for the Docker Compose settings.
+- Added customer CSV loader to push customer records into PostgreSQL.
+- Added `config/postgres_conf.py` and reused it in the loader.
+- Added `custom_tools/account_relatables.py` with `get_account_balance`.
+- Added `currency` column to `customers` and returned it from the database.
+- Added `get_card_status` to `custom_tools/account_relatables.py`.
+- Added `block_card` to `custom_tools/account_relatables.py`.
+- Extracted common PostgreSQL connection helper to `db/connection.py`.
+- Added FAQ embedding script to store vectors in Qdrant.
+- Added configurable `OPENAI_BASE_URL` for the OpenAI client.
+- Split embedding and LLM configs into `config/embedding_conf.py` and `config/llm_conf.py`.
+- Added `custom_tools/rag_tool.py` with FAQ similarity search.
+- Created `USER_GUIDE.md` with setup and verification steps.
+- Updated `USER_GUIDE.md` with FAQ retrieval check and current `.env` keys.
+- Added `verify_customer` with mock OTP `482916` at the top of `custom_tools/account_relatables.py`.
+- Updated `USER_GUIDE.md` with the `verify_customer` check.
+- Added `schemas/handoff_response.py` with the `HandoffResponse` schema.
+- Updated `USER_GUIDE.md` with the handoff schema check.
+- Added `get_llm(temperature=None)` factory in `llm/llm.py` using `LLM_TEMPERATURE` from config when omitted.
+- Updated `USER_GUIDE.md` with the LLM factory check.
+- Renamed handoff schema to `HumanHandoffResponse`.
+- Added `custom_tools/handoff_tool.py` with dummy `human_handoff(reason)`.
+- Updated `USER_GUIDE.md` with the human handoff tool check.
+- Added `banking_crew.py` with CrewAI agent, task, and crew using config LLM.
+- Refactored to class-based `BankSupportAgentCrew` following `BrowserAutomationCrew` pattern:
+  - All settings loaded from `config/support_agent_conf.py`.
+  - Sequential process for agent-task execution.
+  - Singleton instance (`crew_instance`) for convenient import.
+  - Tools will be attached via CrewAI's tool registration when run (not during init).

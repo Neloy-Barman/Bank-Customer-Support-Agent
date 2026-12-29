@@ -1,0 +1,39 @@
+from openai import OpenAI
+from qdrant_client import QdrantClient
+
+from config.embedding_conf import (
+    EMBEDDING_API_KEY,
+    EMBEDDING_BASE_URL,
+    EMBEDDING_MODEL,
+)
+from config.qdrant_conf import QDRANT_COLLECTION, QDRANT_HOST, QDRANT_PORT
+
+TOP_K = 3
+
+
+def retrieval_augmented_generation(query: str) -> list[dict]:
+    openai_client = OpenAI(
+        api_key=EMBEDDING_API_KEY,
+        base_url=EMBEDDING_BASE_URL,
+    )
+    response = openai_client.embeddings.create(
+        model=EMBEDDING_MODEL,
+        input=[query],
+    )
+    query_vector = response.data[0].embedding
+
+    qdrant_client = QdrantClient(host=QDRANT_HOST, port=QDRANT_PORT)
+    results = qdrant_client.query_points(
+        collection_name=QDRANT_COLLECTION,
+        query=query_vector,
+        limit=TOP_K,
+        with_payload=True,
+    )
+
+    return [
+        {
+            "answer": point.payload["answer"],
+            "faq_id": point.payload["faq_id"],
+        }
+        for point in results.points
+    ]
