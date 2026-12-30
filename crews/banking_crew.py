@@ -17,6 +17,7 @@ from custom_tools.account_relatables import (
     get_card_status,
 )
 from llm.llm_factory import LLMFactory
+from schemas.conversation_state import session_state
 
 
 class BankSupportAgentCrew:
@@ -33,6 +34,14 @@ class BankSupportAgentCrew:
             "{query}", "{query}"
         )
         self.crew = self._build_crew_stack(self.factory.primary_llm)
+
+    @staticmethod
+    def _format_conversation_history() -> str:
+        """Return the existing conversation buffer without changing its entries."""
+
+        history = session_state.get().conversation_buffer
+
+        return str(history) if history else "No previous conversation."
 
     def _build_crew_stack(self, llm) -> Crew:
         agent = Agent(
@@ -65,13 +74,21 @@ class BankSupportAgentCrew:
         Returns:
             CrewResult with the final output from the task.
         """
+        crew_inputs = {
+            "query": inputs["query"],
+            "history": self._format_conversation_history(),
+        }
         try:
-            return self.crew.kickoff(inputs=inputs)
+            return self.crew.kickoff(
+                inputs=crew_inputs,
+            )
         except Exception as e:
             print(f"Error: {e}")
             print("Build the CrewAI stack with the fallback LLM...")
             self.crew = self._build_crew_stack(self.factory.fallback_llm)
-            return self.crew.kickoff(inputs=inputs)
+            return self.crew.kickoff(
+                inputs=crew_inputs,
+            )
 
 
 # Singleton instance for convenient import

@@ -1,12 +1,14 @@
 from crewai.flow import router
-from crewai.flow.flow import Flow, start, listen
+from crewai.flow.flow import Flow, start, listen, or_
 from schemas import ConversationState
 from llm.intent_classification import classify_intent
 from custom_tools.prompt_guard_tool import scan_prompt
 from custom_tools.rag_tool import retrieval_augmented_generation
 from crews.banking_crew import BankSupportAgentCrew
+from crewai.flow.persistence import persist
 
 
+@persist()
 class CustomerSupportFlow(Flow[ConversationState]):
     @start()
     def receive_input(self):
@@ -23,6 +25,13 @@ class CustomerSupportFlow(Flow[ConversationState]):
         # self.state.stage = "AWATING_OTP"
         # pass
         # classification_intent = "RAG"
+
+        self.state.conversation_buffer.append(
+            {
+                "role": "user",
+                "content": self.state.user_input,
+            },
+        )
 
         blocked = scan_prompt(self.state.user_input)
 
@@ -71,7 +80,7 @@ class CustomerSupportFlow(Flow[ConversationState]):
 
     @listen("ASK_OTP")
     def ask_otp(self):
-        self.state.stage = "AWAITING_OTP"
+        self.state.stage = "AWATING_OTP"
         return "Please enter your OTP."
 
     @router("CHECK_OTP")
@@ -112,4 +121,22 @@ class CustomerSupportFlow(Flow[ConversationState]):
         # ...........................
         result = "OUT-OF-SCOPE RESULT!!!!!!!!!"
         print(result)
+        return result
+
+    @listen(
+        or_(
+            agent_kickoff,
+            handle_rag,
+            out_of_scope,
+            human_handoff,
+            prompt_injection,
+        )
+    )
+    def merge_conversation_buffer(self, result):
+        self.state.conversation_buffer.append(
+            {
+                "role": "assistant",
+                "content": result,
+            },
+        )
         return result

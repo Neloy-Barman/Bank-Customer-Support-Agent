@@ -198,7 +198,7 @@ Run the crew with its sample query:
 python -m crews.banking_crew
 ```
 
-The crew uses the account/card tools and retries with the fallback LLM if `kickoff` raises.
+The crew uses the account/card tools and retries with the fallback LLM if `kickoff` raises. When the agent calls `block_card`, the terminal pauses and asks `Type 'proceed' to block the card or 'discard' to cancel:`. Only `proceed` updates the database; `discard` cancels the block.
 
 ## 10. Check intent classification
 
