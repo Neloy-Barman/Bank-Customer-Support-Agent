@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Nodi Bank Support</title>
+
+    <style>
+      body {
+        margin: 0;
+        background: #f3f4f6;
+        font-family: Arial, sans-serif;
+      }
+
+      .chat-container {
+        max-width: 760px;
+        height: 100vh;
+        margin: auto;
+        padding: 20px;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+      }
+
+      #status {
+        margin-bottom: 10px;
+        color: #555;
+        font-size: 14px;
+      }
+
+      #messages {
+        flex: 1;
+        overflow-y: auto;
+        padding: 16px;
+        background: white;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+      }
+
+      .message {
+        max-width: 80%;
+        margin: 10px 0;
+        padding: 10px 12px;
+        border-radius: 8px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+
+      .user {
+        margin-left: auto;
+        background: #dbeafe;
+      }
+
+      .agent {
+        margin-right: auto;
+        background: #e5e7eb;
+      }
+
+      .error {
+        margin-right: auto;
+        background: #fee2e2;
+        color: #991b1b;
+      }
+
+      #chat-form {
+        display: flex;
+        gap: 8px;
+        margin-top: 12px;
+      }
+
+      #message-input {
+        flex: 1;
+        padding: 12px;
+        font-size: 16px;
+      }
+
+      #send-button {
+        padding: 12px 20px;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+
+  <body>
+    <main class="chat-container">
+      <h2>Nodi Bank Customer Support</h2>
+      <div id="status">Connecting...</div>
+      <div id="messages"></div>
+
+      <form id="chat-form">
+        <input
+          id="message-input"
+          type="text"
+          placeholder="Type your message..."
+          autocomplete="off"
+          disabled
+        />
+        <button id="send-button" type="submit" disabled>Send</button>
+      </form>
+    </main>
+
+    <script>
+      const messagesElement = document.getElementById("messages");
+      const statusElement = document.getElementById("status");
+      const chatForm = document.getElementById("chat-form");
+      const messageInput = document.getElementById("message-input");
+      const sendButton = document.getElementById("send-button");
+
+      let connected = false;
+
+      // True from sending a normal message until the final agent response.
+      let busy = false;
+
+      // True when the server is specifically waiting for OTP/approval input.
+      let awaitingInput = false;
+
+      // Use wss:// when the page is served over HTTPS.
+      const protocol = window.location.protocol === "https:" ? "wss" : "ws";
+      const socket = new WebSocket(`${protocol}://${window.location.host}/ws`);
+
+      function addMessage(text, cssClass) {
+        const element = document.createElement("div");
+
+        element.className = `message ${cssClass}`;
+
+        // textContent displays model/user text without interpreting it as HTML.
+        element.textContent = text;
+
+        messagesElement.appendChild(element);
+        messagesElement.scrollTop = messagesElement.scrollHeight;
+      }
+
+      function updateControls() {
+        // During normal agent processing, prevent another request.
+        // During OTP/approval, enable the same input for the required response.
+        const canSend = connected && (!busy || awaitingInput);
+
+        messageInput.disabled = !canSend;
+        sendButton.disabled = !canSend;
+      }
+
+      socket.onopen = () => {
+        connected = true;
+        busy = false;
+        awaitingInput = false;
+
+        statusElement.textContent = "Connected";
+        updateControls();
+        messageInput.focus();
+      };
+
+      socket.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+
+        if (data.type === "input_required") {
+          // OTP or card-approval is required before the tool can continue.
+          awaitingInput = true;
+
+          addMessage(`${data.prompt}\n${data.message}`, "agent");
+
+          statusElement.textContent = "Your response is required";
+        } else if (data.type === "agent_message") {
+          // The current crew execution has completed.
+          busy = false;
+          awaitingInput = false;
+
+          addMessage(`Agent: ${data.content}`, "agent");
+          statusElement.textContent = "Connected";
+        } else if (data.type === "error") {
+          busy = false;
+          awaitingInput = false;
+
+          addMessage(data.content, "error");
+          statusElement.textContent = "An error occurred";
+        }
+
+        updateControls();
+
+        if (!messageInput.disabled) {
+          messageInput.focus();
+        }
+      };
+
+      socket.onclose = () => {
+        connected = false;
+        busy = false;
+        awaitingInput = false;
+
+        statusElement.textContent = "Disconnected";
+        addMessage(
+          "Connection closed. Reload the page to start a new session.",
+          "error",
+        );
+
+        updateControls();
+      };
+
+      socket.onerror = () => {
+        statusElement.textContent = "WebSocket connection error";
+      };
+
+      chatForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+
+        const content = messageInput.value.trim();
+
+        if (!content || messageInput.disabled) {
+          return;
+        }
+
+        // If the server requested OTP/approval, send "input".
+        // Otherwise, send a normal customer "message".
+        const messageType = awaitingInput ? "input" : "message";
+
+        socket.send(
+          JSON.stringify({
+            type: messageType,
+            content: content,
+          }),
+        );
+
+        addMessage(`You: ${content}`, "user");
+
+        messageInput.value = "";
+        awaitingInput = false;
+        busy = true;
+
+        statusElement.textContent = "Agent is processing...";
+        updateControls();
+      });
+    </script>
+  </body>
+</html>

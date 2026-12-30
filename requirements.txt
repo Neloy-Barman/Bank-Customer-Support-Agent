@@ -5,3 +5,5 @@ qdrant-client
 openai
 requests
 crewai[litellm]
+fastapi 
+uvicorn[standard]

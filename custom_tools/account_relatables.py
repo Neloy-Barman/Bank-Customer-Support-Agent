@@ -3,6 +3,7 @@ from crewai.tools import tool
 from schemas.conversation_state import session_state
 from crewai.hooks import before_tool_call
 from custom_tools.handoff_tool import human_handoff
+from custom_tools.human_input_bridge import request_human_input
 
 MOCK_OTP = "482916"
 
@@ -27,7 +28,8 @@ def verify_customer(context) -> bool | None:
     # 2. Not verified: ask for OTP while attempts are available.
     # verification_retry_count is treated as the number of attempts remaining.
     while state.verification_retry_count > 0:
-        otp = context.request_human_input(
+        otp = request_human_input(
+            context=context,
             prompt="Customer verification is required to continue.",
             default_message=(
                 "Enter OTP "
@@ -134,7 +136,8 @@ def confirm_block_card(context) -> bool | None:
 
     while True:
         answer = (
-            context.request_human_input(
+            request_human_input(
+                context=context,
                 prompt="Do you want to block this card?",
                 default_message=(
                     "Type 'Proceed' to block the card " "or 'Discard' to cancel:"
