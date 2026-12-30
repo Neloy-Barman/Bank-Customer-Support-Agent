@@ -7,3 +7,6 @@ requests
 crewai[litellm]
 fastapi 
 uvicorn[standard]
+openinference-instrumentation-crewai 
+openinference-instrumentation-openai 
+arize-phoenix-otel

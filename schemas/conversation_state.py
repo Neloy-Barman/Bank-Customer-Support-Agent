@@ -1,3 +1,4 @@
+from typing import List, Dict
 from contextvars import ContextVar
 from pydantic import BaseModel, Field
 
@@ -12,6 +13,7 @@ class ConversationState(BaseModel):
     # stage: list = ["ACC_QUERY"]
     stage: str | None = None
     conversation_buffer: list[dict] = Field(default_factory=list)
+    prompt_injection_attempt_buffer: list[str] = []
 
 
 session_state: ContextVar[ConversationState] = ContextVar(

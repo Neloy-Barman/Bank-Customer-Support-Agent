@@ -33,7 +33,23 @@ services:
       - "${QDRANT_PORT}:6333" # REST API & Web Dashboard
       - "${QDRANT_GRPC_PORT}:6334" # gRPC API
     volumes:
-      - qdrant_data:/qdrant/storage # Data persists here
+      - qdrant_data:/qdrant/storage
+    networks:
+      - app_network
+
+  phoenix:
+    image: arizephoenix/phoenix:latest
+    container_name: ${PHOENIX_CONTAINER_NAME}
+    restart: unless-stopped
+    environment:
+      - PHOENIX_WORKING_DIR=/phoenix-workspace
+      - PHOENIX_ENABLE_AUTH=false
+    ports:
+      - "${PHOENIX_PORT}:6006" # Phoenix UI & HTTP Collector
+      - "${PHOENIX_GRPC_PORT}:4317" # OpenTelemetry gRPC Collector
+      - "${PHOENIX_HTTP_PORT}:4318" # OpenTelemetry HTTP Collector
+    volumes:
+      - phoenix_data:/phoenix-workspace
     networks:
       - app_network
 
@@ -41,6 +57,8 @@ volumes:
   postgres_data:
     driver: local
   qdrant_data:
+    driver: local
+  phoenix_data:
     driver: local
 
 networks:

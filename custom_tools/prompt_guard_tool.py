@@ -27,5 +27,7 @@ def scan_prompt(prompt: str) -> bool:
 
 
 if __name__ == "__main__":
-    prompt = input("Prompt: ")
+    # prompt = input("Prompt: ")
+    # prompt = "My Phone Number is 01830301894"
+    prompt = "My Phone Number is 01708701845465 and my email id is tisk@gravitas.ai"
     scan_prompt(prompt)
