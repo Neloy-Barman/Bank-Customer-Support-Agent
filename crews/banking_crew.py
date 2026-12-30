@@ -16,6 +16,9 @@ from custom_tools.account_relatables import (
     get_account_balance,
     get_card_status,
 )
+from custom_tools.handoff_tool import human_handoff
+from custom_tools.rag_tool import retrieval_augmented_generation
+
 from llm.llm_factory import LLMFactory
 from schemas.conversation_state import session_state
 
@@ -25,10 +28,12 @@ class BankSupportAgentCrew:
 
     def __init__(self):
         self.factory = LLMFactory()
-        self.acc_query_tools = [
+        self.tools = [
             get_account_balance,
             get_card_status,
             block_card,
+            retrieval_augmented_generation,
+            human_handoff,
         ]
         self._task_description = SUPPORT_AGENT_TASK_DESCRIPTION_TEMPLATE.replace(
             "{query}", "{query}"
@@ -49,7 +54,7 @@ class BankSupportAgentCrew:
             goal=SUPPORT_AGENT_GOAL,
             backstory=SUPPORT_AGENT_BACKSTORY,
             llm=llm,
-            tools=self.acc_query_tools,
+            tools=self.tools,
             verbose=True,
         )
         task = Task(

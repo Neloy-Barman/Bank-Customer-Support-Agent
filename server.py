@@ -1,12 +1,23 @@
 import asyncio
 from pathlib import Path
-from fastapi.responses import FileResponse
-from crews.banking_crew import BankSupportAgentCrew
+
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse
+
+from crews.banking_crew import BankSupportAgentCrew
+from custom_tools.prompt_guard_tool import scan_prompt
 from custom_tools.human_input_bridge import human_input_handler
+from observability.phoenix_tracer import setup_tracing
 from schemas.conversation_state import ConversationState, session_state
 
+# Initialize Phoenix once for this server process.
+# Do not call setup_tracing() again for every message or WebSocket connection.
+setup_tracing()
+
+
 app = FastAPI()
+
+BASE_DIR = Path(__file__).resolve().parent
 
 
 def run_crew(user_input: str):
@@ -23,8 +34,7 @@ def run_crew(user_input: str):
 def chat_page():
     """Serve the browser chat interface."""
 
-    html_file = Path(__file__).resolve().parent / "static" / "index.html"
-    return FileResponse(html_file)
+    return FileResponse(BASE_DIR / "static" / "index.html")
 
 
 @app.get("/health")
@@ -36,20 +46,18 @@ def health_check() -> dict[str, str]:
 async def chat_socket(websocket: WebSocket) -> None:
     await websocket.accept()
 
-    # Each WebSocket connection represents one chat session.
-    # Closing and reconnecting starts a fresh session and conversation history.
+    # One conversation state per WebSocket connection.
     state = ConversationState()
     state_token = session_state.set(state)
 
-    # Capture this connection's event loop before entering the worker thread.
     loop = asyncio.get_running_loop()
 
     def browser_input(prompt: str, default_message: str) -> str:
         """
-        Called by verification/approval hooks inside the crew's worker thread.
+        Send an OTP/approval request to the browser and wait for its response.
 
-        It sends a question to the browser, waits for the browser's response,
-        and returns that response to the paused hook.
+        This function runs inside the crew's worker thread. The async browser
+        exchange is scheduled on FastAPI's event loop.
         """
 
         async def ask_browser() -> str:
@@ -61,7 +69,6 @@ async def chat_socket(websocket: WebSocket) -> None:
                 }
             )
 
-            # Keep reading until the browser sends an input response.
             while True:
                 data = await websocket.receive_json()
 
@@ -78,22 +85,19 @@ async def chat_socket(websocket: WebSocket) -> None:
                     }
                 )
 
-        # Schedule the async browser exchange on FastAPI's event loop.
-        # The worker thread waits here without blocking that event loop.
         future = asyncio.run_coroutine_threadsafe(
             ask_browser(),
             loop,
         )
 
+        # Wait here without blocking FastAPI's event loop.
         return future.result()
 
-    # Your human_input_bridge will now use browser_input for this connection.
+    # Verification and approval hooks will now request input from this browser.
     handler_token = human_input_handler.set(browser_input)
 
     try:
         while True:
-            # Normal customer messages use:
-            # {"type": "message", "content": "..."}
             data = await websocket.receive_json()
 
             if data.get("type") != "message":
@@ -110,9 +114,50 @@ async def chat_socket(websocket: WebSocket) -> None:
             if not user_input:
                 continue
 
+            # ---------------------------------------------------------
+            # 1. Scan the normal customer message before it reaches the agent.
+            # OTP/proceed/discard responses do not pass through this code.
+            # ---------------------------------------------------------
             try:
-                # CrewAI is synchronous. Running it with to_thread prevents
-                # LLM/database work from blocking FastAPI's event loop.
+                blocked = await asyncio.to_thread(
+                    scan_prompt,
+                    prompt=user_input,
+                )
+
+            except Exception as exc:
+                # Fail closed: an unscanned message must not reach the agent.
+                # Log only the exception type, not the customer's message.
+                print(f"PromptGuard error: {type(exc).__name__}")
+
+                await websocket.send_json(
+                    {
+                        "type": "agent_message",
+                        "content": (
+                            "I cannot process your message right now. "
+                            "Please try again."
+                        ),
+                    }
+                )
+                continue
+
+            if blocked:
+                # Match your current main.py behavior.
+                state.prompt_injection_attempt_buffer.append(user_input)
+
+                # Do not run the crew and do not add this exchange to
+                # conversation_buffer.
+                await websocket.send_json(
+                    {
+                        "type": "agent_message",
+                        "content": "Sorry, I can't reply to that.",
+                    }
+                )
+                continue
+
+            # ---------------------------------------------------------
+            # 2. Only scanned and allowed messages reach the crew.
+            # ---------------------------------------------------------
+            try:
                 result = await asyncio.to_thread(
                     run_crew,
                     user_input,
@@ -122,22 +167,25 @@ async def chat_socket(websocket: WebSocket) -> None:
                 raise
 
             except Exception as exc:
-                # Development error response. Avoid exposing internal exception
-                # details to users when deploying this publicly.
-                print(f"Agent error: {exc}")
+                # Avoid exposing internal exception details to the browser.
+                print(f"Agent error: {type(exc).__name__}")
 
                 await websocket.send_json(
                     {
                         "type": "error",
-                        "content": f"Agent error: {exc}",
+                        "content": (
+                            "The agent could not complete your request. "
+                            "Please try again."
+                        ),
                     }
                 )
                 continue
 
             reply = str(result)
 
-            # Save history only after a successful crew execution, matching
-            # the behavior of your existing CLI.
+            # ---------------------------------------------------------
+            # 3. Save history only after a successful crew execution.
+            # ---------------------------------------------------------
             state.conversation_buffer.extend(
                 [
                     {
@@ -159,7 +207,6 @@ async def chat_socket(websocket: WebSocket) -> None:
             )
 
     except WebSocketDisconnect:
-        # The browser closed the chat connection.
         print("Chat client disconnected.")
 
     finally:

@@ -74,3 +74,16 @@
 - Replaced the `RAG` placeholder in `customer_support_flow.py` with `handle_rag`, calling `custom_tools.rag_tool.retrieval_augmented_generation(self.state.user_input)`, returning the top answer with `, citation: <faq_id>`, or a no-results message when empty.
 - Replaced the `AGENT_KICKOFF` placeholder in `customer_support_flow.py`: instantiates `BankSupportAgentCrew`, calls `kickoff(inputs={"query": self.state.pending_query or self.state.user_input})`, and returns the result as a string.
 - Added a CrewAI `before_tool_call` hook for `block_card` in `crews/banking_crew.py` that asks the user to type `proceed` or `discard`; only `proceed` allows the tool to update the database, `discard` blocks execution, and invalid input re-prompts.
+- Reworked `main.py` from the flow CLI into an autonomous CLI agent: scans each input with PromptGuard, fails closed on scanner errors, stores blocked prompts in `prompt_injection_attempt_buffer`, runs `BankSupportAgentCrew` on allowed input, appends successful turns to `conversation_buffer`, and initializes Phoenix tracing.
+- Kept `customer_support_flow.py` as legacy flow code; added `@persist()`, conversation buffer appends, and `merge_conversation_buffer` listener.
+- Extended `ConversationState` with `conversation_buffer` and `prompt_injection_attempt_buffer` and added the `session_state` `ContextVar`.
+- Expanded `crews/banking_crew.py` tool list with `retrieval_augmented_generation` and `human_handoff`, renamed `acc_query_tools` to `tools`, injected conversation history via `session_state`, and rewrote Nodi Bank support prompts for RAG citations, tool use, escalation, scope, and language rules.
+- Moved and expanded verification/confirmation hooks in `custom_tools/account_relatables.py`: `verify_customer` is a `before_tool_call` hook for balance/card/block tools with OTP retries, `E` cancel, and handoff on failure; `confirm_block_card` asks Proceed/Discard via the shared bridge.
+- Added `custom_tools/human_input_bridge.py` to route human input to the browser when available, otherwise the CLI.
+- Converted `human_handoff` and `retrieval_augmented_generation` into CrewAI tools; handoff now summarizes actual session history and language; RAG CLI uses `.run(query)`.
+- Added `server.py` FastAPI backend and `static/index.html` browser chat UI with WebSocket `/ws`, per-connection state, PromptGuard scan before crew runs, browser OTP/approval prompts, and generic error messages.
+- Added Phoenix observability: `config/phoenix_config.py`, `observability/phoenix_tracer.py`, and `observability/pii_redacting_span_processor.py`; tracing is initialized by `main.py` and `server.py`; added Phoenix service and volume to `docker-compose.yml`.
+- Updated `requirements.txt` with FastAPI, Uvicorn, CrewAI litellm extra, OpenInference instrumentors, and Arize Phoenix OTel packages.
+- Added `raw_data/test_cases_extended.csv` with extended agent test cases.
+- Updated `custom_tools/prompt_guard_tool.py` `__main__` to scan a hardcoded phone/email prompt.
+- Updated `.env` with Phoenix settings and local LM Studio LLM/embedding endpoints; added the Phoenix placeholder keys to `.env.example`.
