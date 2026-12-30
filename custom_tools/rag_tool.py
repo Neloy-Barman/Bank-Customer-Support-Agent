@@ -1,5 +1,10 @@
+"""
+python -m custom_tools.rag_tool
+"""
+
 from openai import OpenAI
 from qdrant_client import QdrantClient
+
 
 from config.embedding_conf import (
     EMBEDDING_API_KEY,
@@ -37,3 +42,15 @@ def retrieval_augmented_generation(query: str) -> list[dict]:
         }
         for point in results.points
     ]
+
+
+if __name__ == "__main__":
+    query = "What documents are required to open a savings account?"
+    print(f"Query: {query}\n")
+
+    results = retrieval_augmented_generation(query)
+
+    print(f"Top {TOP_K} Results:\n")
+    for result in results:
+        print(f"FAQ ID: {result['faq_id']}")
+        print(f"Answer: {result['answer']}\n---")

@@ -1,4 +1,5 @@
 from db.connection import get_connection
+from crewai.tools import tool
 
 MOCK_OTP = "482916"
 
@@ -7,7 +8,13 @@ def verify_customer(account_id: str, otp: str) -> dict[str, bool]:
     return {"verified": otp == MOCK_OTP}
 
 
+@tool()
 def get_account_balance(account_id: str) -> dict | None:
+    """Get the available balance, currency, and status for a customer account.
+
+    Args:
+        account_id: Customer account ID.
+    """
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -31,7 +38,13 @@ def get_account_balance(account_id: str) -> dict | None:
     }
 
 
+@tool()
 def get_card_status(account_id: str) -> dict | None:
+    """Get the card status and last four digits for a customer account.
+
+    Args:
+        account_id: Customer account ID.
+    """
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -53,7 +66,14 @@ def get_card_status(account_id: str) -> dict | None:
     }
 
 
+@tool()
 def block_card(account_id: str, reason: str) -> dict[str, bool | str]:
+    """Block the card for a customer account and record the reason.
+
+    Args:
+        account_id: Customer account ID.
+        reason: Reason for blocking the card.
+    """
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(

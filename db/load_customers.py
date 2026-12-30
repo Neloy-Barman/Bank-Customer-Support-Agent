@@ -1,3 +1,7 @@
+"""
+python -m db.load_customers
+"""
+
 import csv
 import sys
 from decimal import Decimal
@@ -29,8 +33,7 @@ UPSERT_SQL = """
 def main() -> None:
     with get_connection() as conn:
         with conn.cursor() as cur:
-            cur.execute(
-                """
+            cur.execute("""
                 CREATE TABLE IF NOT EXISTS customers (
                     account_id VARCHAR(20) PRIMARY KEY,
                     holder_name VARCHAR(255) NOT NULL,
@@ -41,20 +44,15 @@ def main() -> None:
                     card_status VARCHAR(20) NOT NULL,
                     card_block_reason TEXT
                 )
-                """
-            )
-            cur.execute(
-                """
+                """)
+            cur.execute("""
                 ALTER TABLE customers
                 ADD COLUMN IF NOT EXISTS currency VARCHAR(3)
-                """
-            )
-            cur.execute(
-                """
+                """)
+            cur.execute("""
                 ALTER TABLE customers
                 ADD COLUMN IF NOT EXISTS card_block_reason TEXT
-                """
-            )
+                """)
 
             with CSV_PATH.open(newline="", encoding="utf-8") as file:
                 reader = csv.DictReader(file)

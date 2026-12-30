@@ -4,3 +4,5 @@ psycopg[binary]==3.3.11
 python-dotenv==1.2.5
 qdrant-client==1.14.3
 openai==2.54.0
+promptguard-sdk==2.8.1
+requests==2.34.2

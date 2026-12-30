@@ -1,5 +1,4 @@
 import psycopg
-
 from config.postgres_conf import (
     POSTGRES_DB,
     POSTGRES_HOST,

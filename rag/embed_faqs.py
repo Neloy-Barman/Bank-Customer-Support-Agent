@@ -1,3 +1,7 @@
+"""
+python -m rag.embed_faqs
+"""
+
 import csv
 import sys
 import uuid
@@ -35,10 +39,7 @@ def load_faqs() -> list[dict]:
 
 def main() -> None:
     faqs = load_faqs()
-    texts = [
-        f"Question: {faq['question']}\nAnswer: {faq['answer']}"
-        for faq in faqs
-    ]
+    texts = [f"Question: {faq['question']}\nAnswer: {faq['answer']}" for faq in faqs]
 
     openai_client = OpenAI(
         api_key=EMBEDDING_API_KEY,
@@ -99,9 +100,7 @@ def main() -> None:
         wait=True,
     )
 
-    print(
-        f"Embedded and upserted {len(points)} FAQs into '{QDRANT_COLLECTION}'"
-    )
+    print(f"Embedded and upserted {len(points)} FAQs into '{QDRANT_COLLECTION}'")
 
 
 if __name__ == "__main__":

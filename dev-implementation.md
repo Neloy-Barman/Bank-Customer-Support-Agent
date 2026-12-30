@@ -33,3 +33,43 @@
 - Added `ConversationState` model with `user_input: str | None = None`, `verified: bool = False`, `verification_retry_count: int = 0`, `prompt_injection: bool = False`.
 - Created `customer_support_flow.py` with `CustomerSupportFlow` class inheriting from `Flow[ConversationState]` and `@start()` decorated `user_input()` method fetching input via CLI.
 - Created `main.py` to run the customer support flow.
+- Extended `ConversationState` with `pending_query`, `verification_retry_count` default `3`, and `stage`.
+- Added `schemas/intent_classification.py` with `Intent` enum (`RAG`, `ACC_QUERY`, `OUT_OF_SCOPE`) and `IntentClassification`.
+- Added `config/classification_llm_conf.py` with the intent classification system prompt.
+- Added `config/summary_gen_llm_conf.py` with the conversation summarization system prompt.
+- Added `llm/intent_classification.py` with `classify_intent(user_query, temp=0.3)` returning the classified intent string, plus a `__main__` CLI check.
+- Added `llm/conversation_summary.py` with `conversation_summary_gen(conversation_history, temp=0.3)` returning the summary text; import fixed to `from llm import get_llm`.
+- Exported `Intent` and `IntentClassification` from `schemas/__init__.py`.
+- Updated `customer_support_flow.py` to scan input with PromptGuard in `receive_input`; blocked input sets intent to `PROMPT_INJECTION`, clears `stage`, skips classification, and returns `Sorry, I cannot answer to that.` via a `PROMPT_INJECTION` listener. Blocked-path test returned the refusal and `stage` was `None`.
+- Added `Language` enum (`Bangla`, `English`, `Banglish`) and `language` field to `IntentClassification`; exported `Language` from `schemas`.
+- Added `language` to `ConversationState`.
+- Updated classification system prompt to detect language; `classify_intent` now returns the full `IntentClassification` and prints intent and language.
+- Updated `customer_support_flow.py` to store `classification.language.value` in `state.language`; verified with mocked classification (`RESULT: RAG RESULT!!!!!!!!!`, `LANGUAGE: Bangla`). Live LLM classification was not verified because the configured OpenAI-compatible endpoint timed out.
+- Added `FALLBACK_LLM_API_KEY`, `FALLBACK_LLM_BASE_URL`, and `FALLBACK_LLM_MODEL` to `config/llm_conf.py`, `.env.example`, and `.env`; fallback base URL set to Gemini OpenAI-compatible endpoint and model to `gemini-2.5-flash` (`FALLBACK_LLM_API_KEY` still needs a real key in `.env`).
+- Added `fallback_llm` LLM object to `LLMFactory` in `llm/llm_factory.py`; factory instantiation check passed.
+- Updated `LLMFactory.make_llm_call(messages, response_model=None)` to pass `response_model` when given, validate the response into the model, and retry the same call on `fallback_llm` on primary failure; plain calls return text unchanged.
+- Updated `llm/intent_classification.py` to call `LLMFactory().make_llm_call(..., response_model=IntentClassification)` and print/return the validated result.
+- Mocked factory tests passed for primary plain text, fallback JSON-string validation, and primary model-instance validation. Live classification test reached fallback after primary timeout and failed with 401 because `FALLBACK_LLM_API_KEY` is still a placeholder.
+- Converted `get_account_balance`, `get_card_status`, and `block_card` in `custom_tools/account_relatables.py` to CrewAI `@tool()` tools with docstrings; left `verify_customer` as a plain function. Verified tools import as `Tool` objects with generated argument schemas and `verify_customer(...)` still works; DB-backed tools could not be run because the local PostgreSQL credential check failed (`password authentication failed for user "postgres"`). Updated `USER_GUIDE.md` commands for the tool `.run(...)` usage.
+- Reworked `customer_support_flow.py` into a deterministic flow: `receive_input` classifies intent, `route` routes to `RAG`, `ACC_QUERY`, `OUT_OF_SCOPE`, or `CHECK_OTP`, with `ACC_QUERY` handling OTP verification (`ASK_OTP`, `CHECK_OTP`, `RETRY_OTP`) and placeholder `AGENT_KICKOFF`, `HUMAN_HANDOFF`, `RAG`, and `OUT_OF_SCOPE` handlers.
+- Updated `main.py` to loop on user input and call `flow.kickoff` with `id`, `user_input`, and `stage`.
+- Added `promptguard-sdk==2.8.1` to `requirements.txt` and installed it in `venv`; `pip check` reports no broken requirements.
+- Added `requests==2.34.2` to `requirements.txt` and installed it in `venv`.
+- Added `config/prompt_guard_conf.py` reading `PROMPTGUARD_API_KEY` from `.env`.
+- Added `custom_tools/prompt_guard_tool.py` with `scan_prompt(prompt)` posting to the PromptGuard scan API and pretty-printing the JSON body (`json.dumps(data, indent=2)`) under a title; returns only the boolean `blocked` value.
+- Added `__main__` CLI check inside `custom_tools/prompt_guard_tool.py`; live scan of an injection prompt returned HTTP 200 with `blocked: true`, `threatType: prompt_injection`.
+- Updated `.env` with Docker network/container settings, Postgres port `5433`, Qdrant gRPC port, separate Gemini embedding config, and Gemini fallback config. `.env.example` updated to include Docker and embedding keys.
+- Updated `docker-compose.yml`: Postgres 16 Alpine, env-based container names, restart policy, Postgres data path, Adminer dependency on Postgres, Qdrant gRPC port, and app network.
+- Moved `banking_crew.py` to `crews/banking_crew.py` and deleted the root file. Crew now uses `LLMFactory`, attaches `get_account_balance`, `get_card_status`, and `block_card` tools, and rebuilds with `fallback_llm` if `kickoff` raises. Added a `__main__` CLI using a sample balance query.
+- Updated `llm/llm_factory.py`: `LLMFactory` accepts `temperature` and `max_completion_tokens`, builds primary/fallback LLMs through `_build_llm`, validates structured responses with `model_validate`, and prints plain-text responses.
+- Updated `llm/intent_classification.py` to use `LLMFactory(temperature=temp).make_llm_call(..., response_model=IntentClassification)`; CLI uses a hardcoded sample query.
+- Updated `llm/conversation_summary.py` to use `LLMFactory(temperature=temp, max_completion_tokens=150)` and added a `__main__` sample conversation run.
+- Updated `config/embedding_conf.py` to read `EMBEDDING_API_KEY` and `EMBEDDING_BASE_URL` instead of `OPENAI_API_KEY` and `OPENAI_BASE_URL`.
+- Updated `config/postgres_conf.py` and `config/qdrant_conf.py` to default host values to `localhost`.
+- Rewrote `config/support_agent_conf.py` prompts for Nodi Bank: tool-driven answers, language matching (English/Bangla/Banglish), and clearer expected output.
+- Added `__main__` demo block and command docstring to `custom_tools/rag_tool.py`; commented out `retrieval_augmented_generation` export in `custom_tools/__init__.py`.
+- Added module run-command docstrings to `db/load_customers.py` and `rag/embed_faqs.py`.
+- Updated `main.py`: flow created once before the loop, `flow.plot()` called, state printed each turn; still passes `stage: AWAITING_OTP` on each kickoff.
+- Updated `USER_GUIDE.md` sections 2-12 for the new environment keys, module commands, crew location, LLM factory, intent classification, conversation summary, and flow output; replaced `.\venv\Scripts\python.exe` commands with `python -m ...` / `python -c ...`.
+- Replaced the `RAG` placeholder in `customer_support_flow.py` with `handle_rag`, calling `custom_tools.rag_tool.retrieval_augmented_generation(self.state.user_input)`, returning the top answer with `, citation: <faq_id>`, or a no-results message when empty.
+- Replaced the `AGENT_KICKOFF` placeholder in `customer_support_flow.py`: instantiates `BankSupportAgentCrew`, calls `kickoff(inputs={"query": self.state.pending_query or self.state.user_input})`, and returns the result as a string.
